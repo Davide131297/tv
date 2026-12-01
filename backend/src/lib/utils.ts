@@ -4,6 +4,7 @@ import dotenv from "dotenv";
 import { AbgeordnetenwatchPolitician } from "../types/abgeordnetenwatch.js";
 import axios from "axios";
 import https from "https";
+import { createRateLimiter, parseRetryAfterMs } from "./rate-limiter.js";
 
 dotenv.config();
 
@@ -653,20 +654,23 @@ function sanitizePartyName(name: string | undefined): string | undefined {
   return name.replace(/[­​‌‍⁠﻿]/g, "").trim();
 }
 
-// abgeordnetenwatch drosselt schnelle Anfragefolgen mit HTTP 429 – daher Mindestabstand zwischen Requests
-const ABGEORDNETENWATCH_MIN_INTERVAL_MS = 1500;
+// Rate-Limit der abgeordnetenwatch-API: höchstens 1 Request pro Sekunde und 30 pro Minute.
+// Kleiner Puffer, damit Messungenauigkeiten auf Serverseite nicht zu HTTP 429 führen.
+const ABGEORDNETENWATCH_MIN_INTERVAL_MS = 1100;
+const ABGEORDNETENWATCH_MAX_PER_MINUTE = 30;
+const ABGEORDNETENWATCH_WINDOW_MS = 61_000;
+// Wartezeit nach HTTP 429, falls kein Retry-After-Header mitkommt
+const ABGEORDNETENWATCH_DEFAULT_429_PAUSE_MS = 60_000;
 const ABGEORDNETENWATCH_TIMEOUT_MS = 10000;
 const abgeordnetenwatchAgent = new https.Agent({ keepAlive: false });
-let nextAbgeordnetenwatchSlot = 0;
+const abgeordnetenwatchLimiter = createRateLimiter({
+  minIntervalMs: ABGEORDNETENWATCH_MIN_INTERVAL_MS,
+  maxPerWindow: ABGEORDNETENWATCH_MAX_PER_MINUTE,
+  windowMs: ABGEORDNETENWATCH_WINDOW_MS,
+});
 
-async function waitForAbgeordnetenwatchSlot(): Promise<void> {
-  const now = Date.now();
-  const slot = Math.max(now, nextAbgeordnetenwatchSlot);
-  // Slot reservieren, bevor gewartet wird, damit parallele Aufrufer sich hinten anstellen
-  nextAbgeordnetenwatchSlot = slot + ABGEORDNETENWATCH_MIN_INTERVAL_MS;
-  if (slot > now) {
-    await new Promise((resolve) => setTimeout(resolve, slot - now));
-  }
+function waitForAbgeordnetenwatchSlot(): Promise<void> {
+  return abgeordnetenwatchLimiter.acquire();
 }
 
 // Politiker-Prüfung mit Abgeordnetenwatch API
@@ -787,11 +791,15 @@ export async function checkPolitician(
       };
     } catch (error) {
       const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      const headers = axios.isAxiosError(error) ? error.response?.headers : undefined;
+      const isBotChallenge = status === 403 && headers?.["cdn-challenge"] === "true";
       const reason = axios.isAxiosError(error)
         ? (status ? `HTTP ${status}` : error.code ?? error.message)
         : String(error);
       console.error(
-        `❌ API-Fehler für ${name} (Versuch ${attempt}/${retries}): ${reason}`,
+        `❌ API-Fehler für ${name} (Versuch ${attempt}/${retries}): ${reason}${
+          isBotChallenge ? " (BunnyCDN-Bot-Abfrage, Anfrage wurde blockiert)" : ""
+        }`,
       );
 
       if (attempt === retries) {
@@ -802,9 +810,17 @@ export async function checkPolitician(
         };
       }
 
-      // Bei Rate Limit (HTTP 429) deutlich länger warten als bei sonstigen Fehlern
-      const delayMs = status === 429 ? attempt * 5000 : attempt * 2000;
-      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      if (status === 429) {
+        // Rate Limit überschritten: alle weiteren abgeordnetenwatch-Requests anhalten,
+        // bevorzugt so lange wie im Retry-After-Header angegeben
+        const pauseMs =
+          parseRetryAfterMs(headers?.["retry-after"]?.toString()) ??
+          ABGEORDNETENWATCH_DEFAULT_429_PAUSE_MS;
+        console.log(`⏳ abgeordnetenwatch Rate Limit – pausiere ${Math.round(pauseMs / 1000)}s`);
+        abgeordnetenwatchLimiter.pauseFor(pauseMs);
+      } else {
+        await new Promise((resolve) => setTimeout(resolve, attempt * 2000));
+      }
     }
   }
 
