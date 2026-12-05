@@ -29,14 +29,27 @@ jobs:
             --header "Authorization: Bearer ${{ secrets.CRAWL_API_KEY }}" \
             "$CRAWL_URL")
 
-          if [ "$http_code" -ne 200 ]; then
-            echo "::error::Crawl API request failed with status code $http_code"
-            echo "Response body:"
-            cat "$RESPONSE_BODY"
-            rm "$RESPONSE_BODY"
-            exit 1
+          echo "::group::API-Antwort"
+          if command -v jq >/dev/null 2>&1; then
+            jq . "$RESPONSE_BODY" || cat "$RESPONSE_BODY"
           else
-            echo "Successfully triggered crawl script."
-            rm "$RESPONSE_BODY"
+            cat "$RESPONSE_BODY"
+          fi
+          echo "::endgroup::"
+
+          if command -v jq >/dev/null 2>&1 && jq -e '.results' "$RESPONSE_BODY" >/dev/null 2>&1; then
+            echo "::group::Ergebnis pro Crawler"
+            jq -r '.results | to_entries[] | if .value.success then "✅ \(.key)" else "❌ \(.key): \(.value.error // "unbekannter Fehler")" end' "$RESPONSE_BODY"
+            echo "::endgroup::"
+            # Warnungen (z. B. abgeordnetenwatch nicht erreichbar) als Annotation anzeigen
+            jq -r '.warnings[]? | "::warning::\(.)"' "$RESPONSE_BODY"
           fi
 
+          if [ "$http_code" -ne 200 ]; then
+            echo "::error::Crawl API request failed with status code $http_code"
+            rm "$RESPONSE_BODY"
+            exit 1
+          fi
+
+          echo "Successfully triggered crawl script."
+          rm "$RESPONSE_BODY"

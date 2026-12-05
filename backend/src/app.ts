@@ -28,6 +28,10 @@ import {
   saveImportedPoliticians,
 } from "./lib/episode-import-service.js";
 import { parseImportConfirmPayload } from "./lib/episode-import.js";
+import {
+  abgeordnetenwatchStats,
+  resetAbgeordnetenwatchStats,
+} from "./lib/utils.js";
 
 dotenv.config();
 
@@ -74,6 +78,7 @@ app.get("/", (req, res) => {
 app.get("/api/crawl/all", async (req, res) => {
   console.log("🚀 Starte alle Crawler...");
   const startTime = Date.now();
+  resetAbgeordnetenwatchStats();
 
   const results: Record<string, { success: boolean; error?: string }> = {};
 
@@ -108,18 +113,51 @@ app.get("/api/crawl/all", async (req, res) => {
 
   const successful = Object.values(results).filter((r) => r.success).length;
   const failed = Object.values(results).filter((r) => !r.success).length;
+  const abgeordnetenwatch = {
+    apiFailures: abgeordnetenwatchStats.apiFailures,
+    botChallenges: abgeordnetenwatchStats.botChallenges,
+    dbFallbackHits: abgeordnetenwatchStats.dbFallbackHits,
+    // Gäste, die wegen API-Ausfall weder geprüft noch in der DB gefunden wurden
+    // (meist Journalisten/Experten, können aber auch neue Politiker sein)
+    uncheckedGuests: [...abgeordnetenwatchStats.dbFallbackMisses],
+  };
 
   console.log(
     `\n🎉 Alle Crawler abgeschlossen in ${durationMin}m ${durationSec}s`,
   );
   console.log(`✅ Erfolgreich: ${successful} | ❌ Fehlgeschlagen: ${failed}`);
+  if (abgeordnetenwatch.apiFailures > 0) {
+    console.warn(
+      `⚠️  abgeordnetenwatch: ${abgeordnetenwatch.apiFailures} fehlgeschlagene Abfragen (davon ${abgeordnetenwatch.botChallenges} Bot-Abfrage), ${abgeordnetenwatch.dbFallbackHits} per DB-Fallback zugeordnet`,
+    );
+  }
 
-  res.json({
-    message: "All crawlers completed",
+  const warnings: string[] = [];
+  if (abgeordnetenwatch.apiFailures > 0) {
+    warnings.push(
+      `abgeordnetenwatch-API ${abgeordnetenwatch.apiFailures}x nicht erreichbar` +
+        (abgeordnetenwatch.botChallenges > 0
+          ? ` (${abgeordnetenwatch.botChallenges}x BunnyCDN-Bot-Abfrage)`
+          : "") +
+        `; ${abgeordnetenwatch.dbFallbackHits} Politiker aus der DB übernommen, ` +
+        `${abgeordnetenwatch.uncheckedGuests.length} Gäste ungeprüft`,
+    );
+  }
+
+  // 200 = alles ok, 207 = teilweise fehlgeschlagen, 500 = alle Crawler fehlgeschlagen
+  const status = failed === 0 ? 200 : successful === 0 ? 500 : 207;
+
+  res.status(status).json({
+    message:
+      failed === 0
+        ? "All crawlers completed"
+        : `${failed} crawler(s) failed`,
     duration: `${durationMin}m ${durationSec}s`,
     successful,
     failed,
     results,
+    abgeordnetenwatch,
+    warnings,
   });
 });
 

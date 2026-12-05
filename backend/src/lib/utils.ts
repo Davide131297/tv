@@ -802,12 +802,14 @@ export async function checkPolitician(
         }`,
       );
 
-      if (attempt === retries) {
-        return {
-          name,
-          isPolitician: false,
-          politicianId: null,
-        };
+      if (isBotChallenge) {
+        abgeordnetenwatchStats.botChallenges++;
+      }
+
+      // Bei der Bot-Abfrage bringen weitere Versuche nichts – direkt auf die eigene DB ausweichen
+      if (attempt === retries || isBotChallenge) {
+        abgeordnetenwatchStats.apiFailures++;
+        return lookupKnownPoliticianFallback(name);
       }
 
       if (status === 429) {
@@ -825,11 +827,86 @@ export async function checkPolitician(
   }
 
   // Fallback falls alle Versuche fehlschlagen
-  return {
-    name,
-    isPolitician: false,
-    politicianId: null,
-  };
+  abgeordnetenwatchStats.apiFailures++;
+  return lookupKnownPoliticianFallback(name);
+}
+
+/**
+ * Zähler für die abgeordnetenwatch-Abfragen eines Crawl-Laufs. /api/crawl/all setzt sie
+ * zu Beginn zurück und meldet sie in der Antwort, damit API-Ausfälle nicht unbemerkt bleiben.
+ */
+export const abgeordnetenwatchStats = {
+  apiFailures: 0,
+  botChallenges: 0,
+  dbFallbackHits: 0,
+  dbFallbackMisses: [] as string[],
+};
+
+export function resetAbgeordnetenwatchStats(): void {
+  abgeordnetenwatchStats.apiFailures = 0;
+  abgeordnetenwatchStats.botChallenges = 0;
+  abgeordnetenwatchStats.dbFallbackHits = 0;
+  abgeordnetenwatchStats.dbFallbackMisses = [];
+}
+
+/**
+ * Sucht einen Gast in den bereits gespeicherten Auftritten (tv_show_politicians).
+ * Liefert den jüngsten Eintrag mit abgeordnetenwatch-ID oder null.
+ */
+export async function findKnownPolitician(
+  name: string,
+): Promise<GuestDetails | null> {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+
+  try {
+    // ilike ohne Platzhalter = exakter Vergleich ohne Groß-/Kleinschreibung
+    const pattern = trimmed.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const { data, error } = await supabase
+      .from("tv_show_politicians")
+      .select("politician_id, politician_name, party_id, party_name, episode_date")
+      .ilike("politician_name", pattern)
+      .not("politician_id", "is", null)
+      .order("episode_date", { ascending: false })
+      .limit(1);
+
+    if (error) {
+      console.error(`Fehler beim DB-Fallback für ${name}:`, error);
+      return null;
+    }
+
+    const hit = data?.[0];
+    if (!hit) return null;
+
+    return {
+      name,
+      isPolitician: true,
+      politicianId: hit.politician_id,
+      politicianName: hit.politician_name,
+      party: hit.party_id ?? undefined,
+      partyName: hit.party_name ?? undefined,
+    };
+  } catch (error) {
+    console.error(`Fehler beim DB-Fallback für ${name}:`, error);
+    return null;
+  }
+}
+
+async function lookupKnownPoliticianFallback(name: string): Promise<GuestDetails> {
+  const known = await findKnownPolitician(name);
+  if (known) {
+    abgeordnetenwatchStats.dbFallbackHits++;
+    console.log(
+      `🗄️  abgeordnetenwatch nicht erreichbar – ${name} aus früheren Auftritten übernommen (ID ${known.politicianId}, ${known.partyName ?? "ohne Partei"})`,
+    );
+    return known;
+  }
+
+  abgeordnetenwatchStats.dbFallbackMisses.push(name);
+  console.warn(
+    `⚠️  abgeordnetenwatch nicht erreichbar und ${name} nicht in der DB – Gast wird nicht als Politiker gespeichert`,
+  );
+  return { name, isPolitician: false, politicianId: null };
 }
 
 // Hilfsfunktion um Override-Prüfung zu zentralisieren
