@@ -4,7 +4,17 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import { ChevronDown, Menu, X } from "lucide-react";
+import {
+  BarChart3,
+  ChevronDown,
+  ChevronRight,
+  LayoutDashboard,
+  Menu,
+  MessageSquare,
+  Tv,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import TransparentLogo from "@/public/transparent_logo.png";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -39,8 +49,22 @@ export default function Navigation() {
     }
   }, [isOpen]);
 
-  const navLinks = [
-    { title: "Übersicht", href: "/uebersicht" },
+  type NavChild = {
+    title: string;
+    mobileTitle?: string;
+    href: string;
+    description: string;
+  };
+  type NavLink = {
+    title: string;
+    href: string;
+    icon?: LucideIcon;
+    dropdown?: boolean;
+    children?: NavChild[];
+  };
+
+  const navLinks: NavLink[] = [
+    { title: "Übersicht", href: "/uebersicht", icon: LayoutDashboard },
     {
       title: "Parteien",
       href: "/parteien",
@@ -48,6 +72,7 @@ export default function Navigation() {
       children: [
         {
           title: "Übersicht",
+          mobileTitle: "Parteien-Übersicht",
           href: "/parteien",
           description: "Interaktive Charts & Verteilungen",
         },
@@ -58,7 +83,7 @@ export default function Navigation() {
         },
       ],
     },
-    { title: "Themen", href: "/politische-themen" },
+    { title: "Themen", href: "/politische-themen", icon: MessageSquare },
     {
       title: "Politiker",
       href: "/politiker",
@@ -66,6 +91,7 @@ export default function Navigation() {
       children: [
         {
           title: "Datenbank",
+          mobileTitle: "Politiker-Datenbank",
           href: "/politiker",
           description: "Detaillierte Tabelle",
         },
@@ -81,9 +107,28 @@ export default function Navigation() {
         },
       ],
     },
-    { title: "Sendungen", href: "/sendungen" },
-    { title: "Einschaltquoten", href: "/einschaltquoten" },
+    { title: "Sendungen", href: "/sendungen", icon: Tv },
+    { title: "Einschaltquoten", href: "/einschaltquoten", icon: BarChart3 },
     { title: "Datenbank", href: "/datenbank" },
+  ];
+
+  // Mobile: Hauptseiten als Kacheln, Unterseiten gruppiert als Listen
+  const mobileTiles = navLinks.filter((link) => link.icon);
+  const mobileGroups: { label: string; items: NavChild[] }[] = [
+    ...navLinks
+      .filter((link) => link.dropdown && link.children)
+      .map((link) => ({ label: link.title, items: link.children ?? [] })),
+    {
+      label: "Daten",
+      items: [
+        {
+          title: "Datenbank",
+          mobileTitle: "Auftritts-Datenbank",
+          href: "/datenbank",
+          description: "Alle Auftritte durchsuchen",
+        },
+      ],
+    },
   ];
 
   return (
@@ -231,7 +276,7 @@ export default function Navigation() {
         id="mobile-menu"
         aria-label="Mobile Navigation"
         className={cn(
-          "fixed inset-0 z-40 bg-white dark:bg-gray-950 lg:hidden transition-all duration-300 ease-in-out",
+          "fixed inset-0 z-40 bg-gray-50 dark:bg-gray-950 lg:hidden transition-all duration-300 ease-in-out",
           isOpen
             ? "opacity-100 pointer-events-auto translate-y-0"
             : "opacity-0 pointer-events-none -translate-y-4",
@@ -239,56 +284,94 @@ export default function Navigation() {
         style={{ top: "64px" }}
       >
         <div className="h-full overflow-y-auto pb-20">
-          <div className="p-4 space-y-1">
-            {navLinks.map((link) => {
-              if (link.dropdown) {
+          <div className="p-4 space-y-5">
+            {/* Hauptseiten als Kacheln */}
+            <div className="grid grid-cols-2 gap-3">
+              {mobileTiles.map((link) => {
+                const Icon = link.icon!;
+                const active = pathname === link.href;
                 return (
-                  <div key={link.title} className="space-y-1 py-2">
-                    <div className="px-4 text-xs font-semibold text-gray-400 uppercase tracking-wider">
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    onClick={() => setIsOpen(false)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-[92px] flex-col justify-between gap-4 rounded-2xl border p-3.5 transition-colors focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 outline-none",
+                      active
+                        ? "border-blue-600 bg-blue-600 text-white"
+                        : "border-gray-200 bg-white text-gray-900 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100 dark:hover:bg-gray-800",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "flex h-9 w-9 items-center justify-center rounded-xl",
+                        active
+                          ? "bg-white/20 text-white"
+                          : "bg-blue-50 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400",
+                      )}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <span className="text-[15px] font-semibold">
                       {link.title}
-                    </div>
-                    {link.children?.map((child) => (
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+
+            {/* Unterseiten gruppiert */}
+            {mobileGroups.map((group) => (
+              <section key={group.label} className="space-y-1.5">
+                <h2 className="px-1 text-xs font-semibold uppercase tracking-wider text-gray-600 dark:text-gray-400">
+                  {group.label}
+                </h2>
+                <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white divide-y divide-gray-100 dark:border-gray-800 dark:bg-gray-900 dark:divide-gray-800">
+                  {group.items.map((child) => {
+                    const active = pathname === child.href;
+                    return (
                       <Link
                         key={child.href + child.title}
                         href={child.href}
                         onClick={() => setIsOpen(false)}
+                        aria-current={active ? "page" : undefined}
                         className={cn(
-                          "block px-4 py-3 rounded-xl transition-colors mx-2",
-                          pathname === child.href
-                            ? "bg-blue-50 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 font-medium"
-                            : "text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 text-base",
+                          "flex min-h-[52px] items-center gap-3 px-3.5 py-2.5 transition-colors outline-none focus-visible:bg-gray-50 dark:focus-visible:bg-gray-800",
+                          active
+                            ? "bg-blue-50 dark:bg-blue-900/30"
+                            : "hover:bg-gray-50 dark:hover:bg-gray-800",
                         )}
                       >
-                        {child.title}
-                        <div className="text-xs text-gray-400 font-normal mt-0.5">
-                          {child.description}
-                        </div>
+                        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                          <span
+                            className={cn(
+                              "text-[15px]",
+                              active
+                                ? "font-semibold text-blue-700 dark:text-blue-400"
+                                : "font-medium text-gray-900 dark:text-gray-100",
+                            )}
+                          >
+                            {child.mobileTitle ?? child.title}
+                          </span>
+                          <span className="text-[13px] text-gray-500 dark:text-gray-400">
+                            {child.description}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className="h-[18px] w-[18px] shrink-0 text-gray-400"
+                          aria-hidden="true"
+                        />
                       </Link>
-                    ))}
-                  </div>
-                );
-              }
-
-              return (
-                <Link
-                  key={link.title}
-                  href={link.href}
-                  onClick={() => setIsOpen(false)}
-                  className={cn(
-                    "block px-6 py-4 text-lg font-medium transition-colors border-b border-gray-50 dark:border-gray-800 last:border-0",
-                    pathname === link.href
-                      ? "text-blue-600 dark:text-blue-400"
-                      : "text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400",
-                  )}
-                >
-                  {link.title}
-                </Link>
-              );
-            })}
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
           </div>
 
           <div className="mt-8 px-6 text-center">
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-gray-500">
               © {new Date().getFullYear()} Polittalk-Watcher
             </p>
           </div>
