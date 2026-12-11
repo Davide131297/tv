@@ -1,6 +1,6 @@
 # Plan: Feingliedrige Themenbereiche (Go-Live 01.01.2027)
 
-Status: Entwurf · Stand: 11.12.2026
+Status: Entscheidungen getroffen · Stand: 11.12.2026
 
 ## 1. Ziel
 
@@ -63,7 +63,7 @@ einem Oberbereich zugeordnet.
 | | | 904 | Religion & Werte | Kirchen, Islam, gesellschaftliche Werte |
 | | | 905 | Sonstiges / Unterhaltung | Nicht-politische Sendungsteile, Promi-/Lifestyle-Gäste |
 
-> Die Liste wird in Phase 1 mit echten Daten geprüft (siehe Abschnitt 4) und
+> Die Liste wird im Testlauf (Phase 2, siehe Abschnitt 4) geprüft und
 > danach **eingefroren**.
 
 ### Zuordnungsregeln (Teil des Prompts)
@@ -81,8 +81,7 @@ einem Oberbereich zugeordnet.
 
 ### 3.1 Datenbank (Supabase-Migration)
 
-Neue Tabellen. Die alten Tabellen bleiben unverändert und dienen nur noch zum
-Lesen (Archiv, Jahresrückblick 2025, API v1):
+Neue Tabellen. Die alten Tabellen bleiben unverändert: Sie enthalten alle Folgen bis 31.12.2026 und dienen dann nur noch zum Lesen (Archiv, Jahresrückblicke 2025/2026, API v1).
 
 ```sql
 create table political_topic_group (
@@ -128,9 +127,9 @@ create unique index tv_show_episode_topics_one_primary
 ### 3.2 Backend (`backend/`)
 
 - Neue Datei `src/lib/topics.ts` als **einzige Quelle** für die Taxonomie im
-  Code (IDs, Labels, Beschreibungen, Gruppen). Ersetzt `POLITICAL_AREA` in
-  `src/lib/utils.ts`.
-- Neue Funktion `classifyEpisodeTopics(text)` ersetzt `getPoliticalArea`:
+  Code (IDs, Labels, Beschreibungen, Gruppen, Farben) und dazu die Konstante
+  `TOPICS_V2_START = "2027-01-01"`.
+- Neue Funktion `classifyEpisodeTopics(text)` (neben `getPoliticalArea`):
   - Der Prompt wird aus `topics.ts` generiert (ID, Label, Beschreibung) und
     enthält die Zuordnungsregeln aus Abschnitt 2.
   - Gemini: `responseMimeType: "application/json"` plus `responseSchema` mit
@@ -141,85 +140,85 @@ create unique index tv_show_episode_topics_one_primary
     entfernen, höchstens 3. Fehlt das Hauptthema, wird die erste ID dazu.
   - `temperature: 0` für möglichst stabile Ergebnisse.
 - Neue Funktion `insertEpisodeTopics(...)` schreibt in `tv_show_episode_topics`.
+- **Umschaltung nach Sendungsdatum statt nach Deploy-Zeitpunkt:** Eine gemeinsame
+  Hilfsfunktion `classifyAndStoreTopics(show, date, text)` entscheidet anhand
+  von `episode_date`:
+  - `episode_date < 2027-01-01`: altes System (`getPoliticalArea` →
+    `tv_show_episode_political_areas`)
+  - `episode_date >= 2027-01-01`: neues System (`classifyEpisodeTopics` →
+    `tv_show_episode_topics`)
+
+  So schreibt der erste Crawl im Januar, der auch noch Folgen von Ende
+  Dezember erfasst, beide Fälle korrekt. Keine Folge wird doppelt erfasst.
 - Alle 9 Crawler (`lanz`, `illner`, `miosga`, `maischberger`, `haf`, `atalay`,
-  `phoenix-runde`, `phoenix-persoenlich`, `blome-pfeffer`) auf die neuen
-  Funktionen umstellen.
-- **Übergangsphase:** Bis zum Go-Live schreiben die Crawler **beide**
-  Formate (alt und neu). Ab dem 01.01.2027 schreiben sie nur noch das neue.
+  `phoenix-runde`, `phoenix-persoenlich`, `blome-pfeffer`) rufen nur noch
+  `classifyAndStoreTopics` auf.
 - Tests: `constants.test.ts` und `utils.test.ts` anpassen. Neue Tests:
   - Taxonomie-Konsistenz (IDs eindeutig, `id/100 == group_id`, jede ID hat
     eine Beschreibung)
   - Validierung der KI-Antwort (ungültige IDs, leere Antwort, zu viele IDs)
+  - Datumsweiche (31.12.2026 → alt, 01.01.2027 → neu)
   - Snapshot-Test des generierten Prompts
 
-### 3.3 Backfill: alte Folgen neu einordnen
+### 3.3 Kein Backfill
 
-- Einmaliges Skript `backend/src/scripts/backfill-topics.ts`:
-  1. Alle Folgen aus `tv_show_episode_political_areas` bzw. `show_links`
-     laden. Dafür wird der Beschreibungstext gebraucht. **Offener Punkt:**
-     Er ist heute nicht in der DB gespeichert, siehe Abschnitt 5.
-  2. Mit `classifyEpisodeTopics` neu klassifizieren und in
-     `tv_show_episode_topics` schreiben (`classifier_version` setzen).
-  3. Den Gemini-Rate-Limit beachten (Batching, Pause zwischen Requests) und
-     wiederaufsetzbar machen (bereits klassifizierte Folgen überspringen).
-- Ergebnis: Auch die historischen Daten liegen in der neuen Taxonomie vor, und
-  Zeitreihen über den Jahreswechsel bleiben vergleichbar.
+Alte Folgen werden **nicht** neu eingeordnet. Die neue Taxonomie gilt ab dem
+**01.01.2027**, alles davor bleibt in der alten Taxonomie (T1–T7). Der
+Jahresrückblick 2026 nutzt deshalb die alten Themen.
 
 ### 3.4 Frontend (`frontend/`)
 
-- `lib/topics.ts` (Kopie oder geteiltes Paket der Backend-Taxonomie) ersetzt
-  `POLITICAL_AREA` in `lib/utils.ts` und `lib/political-area-colors.ts`.
-  Farben pro Oberbereich, Unterthemen als Abstufungen.
-- `lib/politics-data.ts → getPoliticalAreas` auf `tv_show_episode_topics`
-  umstellen und zwei Aggregationen liefern: pro Oberbereich und pro
-  Unterthema.
-- `/politische-themen`:
-  - Chart nach Oberbereichen, per Klick aufklappbar zu Unterthemen
-  - Filter „nur Hauptthema“ und „alle Themen“
-- `PoliticalAreasChart.tsx`, `PoliticalAreasTable.tsx` anpassen.
-- `YearReview2025Modal.tsx` bleibt auf den **alten** Tabellen, weil es ein
-  abgeschlossener Rückblick ist.
-- `api/political-areas` (intern) auf die neue Struktur umstellen.
-- **Öffentliche API:** `api/v1/political-areas` bleibt unverändert (alte
-  Daten). Die neue Struktur kommt unter `api/v2/topics`, und `PUBLIC_API.md`
-  wird ergänzt.
+- `lib/topics.ts` ist eine **Kopie** der Backend-Taxonomie. Ein Test stellt
+  sicher, dass beide Kopien identisch sind. `POLITICAL_AREA` und
+  `political-area-colors.ts` bleiben für die Altdaten bestehen.
+- Neue Funktion `getEpisodeTopics` in `lib/politics-data.ts` liest
+  `tv_show_episode_topics` und liefert zwei Aggregationen: pro Oberbereich
+  und pro Unterthema. `getPoliticalAreas` bleibt für die Altdaten.
+- `/politische-themen`: Welche Taxonomie angezeigt wird, hängt vom **Jahr** ab:
+  - Jahr ≥ 2027: neue Ansicht (Chart nach Oberbereichen, aufklappbar zu
+    Unterthemen, Filter „nur Hauptthema“ und „alle Themen“)
+  - Jahr ≤ 2026: bisherige Ansicht (T1–T7)
+  - „Alle Jahre“: neue Ansicht als Standard, dazu ein Hinweis, dass die
+    feineren Themen erst ab 2027 erfasst werden, und ein Link zur alten
+    Ansicht
+- „Sonstiges / Unterhaltung“ (905) wird in Charts **angezeigt** (in einer
+  neutralen grauen Farbe).
+- `PoliticalAreasChart.tsx`, `PoliticalAreasTable.tsx`: um die neue Variante
+  ergänzen.
+- `YearReview2025Modal.tsx` bleibt unverändert (Altdaten).
+- **Öffentliche API:** `api/v1/political-areas` bleibt unverändert (Altdaten).
+  Die neue Struktur kommt unter `api/v2/topics`, und `PUBLIC_API.md` wird
+  ergänzt.
 - `api/chat`, `api/embed-documents`, `lib/db-schema.ts`,
   `lib/admin-schema.ts`: Schema-Beschreibungen für den KI-Chat um die neuen
-  Tabellen ergänzen.
+  Tabellen ergänzen (mit dem Hinweis, dass sie erst ab 2027 befüllt sind).
 - `frontend/lib/ai-utils.ts → getPoliticalArea`: Laut CLAUDE.md gehört
   Klassifizierung ins Backend. Prüfen, ob die Funktion noch genutzt wird, und
   sie dann entfernen.
-- Threads-Bot (`threads-weekly`/`-monthly`): Falls Themen gepostet werden,
-  auf die Oberbereiche bzw. Hauptthemen umstellen.
+- Threads-Bot (`threads-weekly`/`-monthly`): Falls Themen gepostet werden, für
+  Zeiträume ab 2027 die neuen Oberbereiche bzw. Hauptthemen verwenden.
 
 ## 4. Zeitplan
 
+Die Umsetzung läuft in einem Pull Request, der **bis zum 01.01.2027 offen
+bleibt** und dann gemergt wird.
+
 | Zeitraum | Phase | Ergebnis |
 |---|---|---|
-| 11.–15.12. | **1. Analyse & Taxonomie einfrieren** | Stichprobe von ca. 100 bisherigen Folgen probeweise klassifizieren und manuell prüfen. Unterthemen mit fast keinen Treffern zusammenlegen, zu volle aufteilen. Taxonomie v1 final. |
-| 15.–18.12. | **2. DB & Backend** | Migration auf einem Supabase-Branch, `topics.ts`, `classifyEpisodeTopics`, Tests, Doppelschreiben in allen Crawlern |
-| 18.–22.12. | **3. Backfill** | Backfill auf Branch-DB, Stichprobe prüfen, danach auf Prod. Neue Tabellen sind gefüllt, aber in der UI noch nicht sichtbar |
-| 22.–29.12. | **4. Frontend** | Neue Charts, Filter, API v2 hinter Feature-Flag (`NEXT_PUBLIC_TOPICS_V2`) |
-| 29.–31.12. | **5. Abnahme** | Preview-Deployment prüfen, Zahlen alt vs. neu auf Plausibilität vergleichen |
-| **01.01.2027** | **6. Go-Live** | Feature-Flag an, Crawler schreiben nur noch das neue Format, Doku (README, PUBLIC_API, CLAUDE.md) aktualisiert |
-| 04.01.2027 | Erster Wochen-Crawl | Montags-Crawl (`crawl-weekly.yml`) kontrollieren |
+| Dezember | **1. Umsetzung im PR** | Migration (zuerst auf einem Supabase-Branch), Backend, Frontend und Tests |
+| Dezember | **2. Testlauf ohne Schreiben** | Aktuelle Folgen aus der Mediathek mit der neuen Taxonomie klassifizieren, ohne in die DB zu schreiben. Ergebnisse von Hand prüfen und die Beschreibungen nachschärfen. Danach wird die Taxonomie **eingefroren**. |
+| 31.12. | **3. Vorbereitung** | Migration auf Prod einspielen (nur neue Tabellen, ohne Auswirkung auf den laufenden Betrieb) |
+| **01.01.2027** | **4. Go-Live** | PR mergen. Backend-Deploy (Cloud Run) und Frontend-Deploy laufen automatisch. Doku (README, PUBLIC_API, CLAUDE.md) aktualisieren. |
+| 04.01.2027 | **5. Erster Wochen-Crawl** | Montags-Crawl (`crawl-weekly.yml`) kontrollieren: Folgen ab dem 01.01. müssen in `tv_show_episode_topics` stehen, ältere weiterhin im alten Format. |
 
-**Rollback:** Die alten Tabellen werden bis zum Go-Live weiter befüllt. Bei
-Problemen genügt es, das Feature-Flag auszuschalten.
+**Rollback:** PR revertieren. Die alten Tabellen sind unverändert, und das
+alte System übernimmt wieder.
 
-## 5. Offene Entscheidungen
+## 5. Entscheidungen
 
-1. **Beschreibungstexte für den Backfill:** Die Episodenbeschreibung wird heute
-   nicht gespeichert. Optionen:
-   a) neu crawlen (aufwendig, alte Mediathek-Seiten teils offline),
-   b) neue Spalte `description` in `show_links` bzw. eine Tabelle `episodes`,
-      ab sofort befüllt, und der Backfill nutzt, was noch erreichbar ist,
-   c) Backfill nur ab 2025.
-   → Empfehlung: **b** (die Beschreibung künftig immer speichern) und für
-   ältere Folgen bestmöglich neu crawlen.
-2. **Jahresrückblick 2026:** Mit der alten oder der neuen Taxonomie? Wenn der
-   Backfill fertig ist, bietet sich die neue an.
-3. **„Sonstiges“ (905):** Soll das in Charts angezeigt oder ausgeblendet werden?
-4. **Geteilte Taxonomie:** Kopie in Frontend und Backend (mit Konsistenz-Test)
-   oder ein gemeinsames Paket? → Empfehlung: **Kopie mit Test**, weil die
-   Projekte getrennt deployt werden.
+| # | Frage | Entscheidung |
+|---|---|---|
+| 1 | Alte Folgen neu einordnen (Backfill)? | **Nein.** Start ab dem 01.01.2027 |
+| 2 | Taxonomie für den Jahresrückblick 2026 | **Alt** (folgt aus 1) |
+| 3 | „Sonstiges“ (905) in Charts | **Angezeigt** |
+| 4 | Taxonomie in Frontend und Backend teilen | **Kopie mit Konsistenz-Test** |
