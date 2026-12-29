@@ -11,6 +11,7 @@ export const FIRST_REVIEW_YEAR = 2026;
 export const YEAR_REVIEW_OPEN_EVENT = "year-review:open";
 
 const SEASON_START_DAY = 15; // ab 15. Dezember
+const SEASON_END_DAY = 10; // bis einschließlich 10. Januar
 
 export const MONTH_NAMES = [
   "Januar",
@@ -34,10 +35,10 @@ export function getLatestReviewYear(now: Date): number {
   return isLateDecember ? now.getFullYear() : now.getFullYear() - 1;
 }
 
-/** 15. Dezember bis 31. Januar: Rückblick wird aktiv beworben. */
+/** 15. Dezember bis 10. Januar: Rückblick ist auf der Seite sichtbar. */
 export function isReviewSeason(now: Date): boolean {
   return (
-    now.getMonth() === 0 ||
+    (now.getMonth() === 0 && now.getDate() <= SEASON_END_DAY) ||
     (now.getMonth() === 11 && now.getDate() >= SEASON_START_DAY)
   );
 }

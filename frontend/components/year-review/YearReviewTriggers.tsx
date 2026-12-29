@@ -13,21 +13,21 @@ const openReview = () =>
   window.dispatchEvent(new Event(YEAR_REVIEW_OPEN_EVENT));
 
 /** Datum erst im Browser auswerten: Die Startseite wird statisch gebaut. */
-function useReviewYear(seasonOnly: boolean) {
+function useReviewYear() {
   const [year, setYear] = useState<number | null>(null);
   useEffect(() => {
     const now = new Date();
     const latest = getLatestReviewYear(now);
-    if (latest >= FIRST_REVIEW_YEAR && (!seasonOnly || isReviewSeason(now))) {
+    if (latest >= FIRST_REVIEW_YEAR && isReviewSeason(now)) {
       setYear(latest);
     }
-  }, [seasonOnly]);
+  }, []);
   return year;
 }
 
-/** Hinweis auf der Startseite, nur vom 15. Dezember bis 31. Januar */
+/** Hinweis auf der Startseite, nur vom 15. Dezember bis 10. Januar */
 export function YearReviewTeaser() {
-  const year = useReviewYear(true);
+  const year = useReviewYear();
   if (!year) return null;
   return (
     <button
@@ -48,9 +48,9 @@ export function YearReviewTeaser() {
   );
 }
 
-/** Dauerhafter Link im Footer */
+/** Link im Footer, im selben Zeitraum */
 export function YearReviewFooterLink() {
-  const year = useReviewYear(false);
+  const year = useReviewYear();
   if (!year) return null;
   return (
     <button

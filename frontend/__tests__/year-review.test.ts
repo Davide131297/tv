@@ -38,11 +38,11 @@ describe("Zeitraum des Rückblicks", () => {
     expect(getLatestReviewYear(new Date(2027, 5, 1))).toBe(2026);
   });
 
-  it("bewirbt den Rückblick nur vom 15. Dezember bis 31. Januar", () => {
+  it("zeigt den Rückblick nur vom 15. Dezember bis 10. Januar", () => {
     expect(isReviewSeason(new Date(2026, 11, 14))).toBe(false);
     expect(isReviewSeason(new Date(2026, 11, 15))).toBe(true);
-    expect(isReviewSeason(new Date(2027, 0, 31))).toBe(true);
-    expect(isReviewSeason(new Date(2027, 1, 1))).toBe(false);
+    expect(isReviewSeason(new Date(2027, 0, 10, 23, 59))).toBe(true);
+    expect(isReviewSeason(new Date(2027, 0, 11))).toBe(false);
   });
 
   it("lehnt ungültige, zu frühe und künftige Jahre ab", () => {
