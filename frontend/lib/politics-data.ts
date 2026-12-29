@@ -8,6 +8,12 @@ import type {
   TvRatingsSummary,
 } from "@/types";
 import type { AppearanceRow } from "./election-phase-analysis";
+import {
+  buildYearReview,
+  type ReviewAppearance,
+  type ReviewRating,
+  type YearReview,
+} from "./year-review";
 
 /**
  * Wendet die Standardfilter (Show, Jahr, Sender) auf eine Supabase-Query an.
@@ -516,6 +522,60 @@ export async function getWahlen(params: {
   }
 
   return (data || []) as Wahl[];
+}
+
+/**
+ * Lädt alle Daten für den Jahresrückblick. Null, wenn das Jahr keine Auftritte hat.
+ */
+export async function getYearReview(year: number): Promise<YearReview | null> {
+  const from = `${year}-01-01`;
+  const to = `${year}-12-31`;
+
+  const [appearances, topics, ratings, wahlen] = await Promise.all([
+    // Auch ältere Jahre: für den Vorjahresvergleich und die "neuen Gesichter"
+    applyShowFilter(
+      supabase
+        .from("tv_show_politicians")
+        .select("show_name, episode_date, politician_name, party_name")
+        .lte("episode_date", to),
+      null,
+    ),
+    applyShowFilter(
+      supabase
+        .from("tv_show_episode_political_areas")
+        .select(
+          "show_name, episode_date, political_area_id, political_area(label)",
+        )
+        .gte("episode_date", `${year - 1}-01-01`)
+        .lte("episode_date", to),
+      null,
+    ),
+    applyShowFilter(
+      supabase
+        .from("tv_ratings")
+        .select("show_name, episode_date, viewers_millions, market_share")
+        .gte("episode_date", from)
+        .lte("episode_date", to),
+      null,
+    ),
+    getWahlen({ year: String(year) }),
+  ]);
+
+  const error = appearances.error || topics.error || ratings.error;
+  if (error) throw error;
+
+  return buildYearReview({
+    year,
+    appearances: appearances.data as ReviewAppearance[],
+    topics: topics.data.map((row: any) => ({
+      show_name: row.show_name,
+      episode_date: row.episode_date,
+      political_area_id: row.political_area_id,
+      label: row.political_area?.label ?? "Unbekannt",
+    })),
+    ratings: ratings.data as ReviewRating[],
+    wahlen,
+  });
 }
 
 export async function getTvRatingsDashboardData(): Promise<{

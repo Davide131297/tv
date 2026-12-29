@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FaSquareThreads, FaBluesky } from "react-icons/fa6";
 import { format } from "date-fns";
 import { Cookie } from "lucide-react";
+import { YearReviewFooterLink } from "@/components/year-review/YearReviewTriggers";
 
 export default function Footer() {
   const [currentYear, setCurrentYear] = useState<string | null>(null);
@@ -42,7 +43,8 @@ export default function Footer() {
         </p>
         <div className="flex flex-col md:flex-row justify-center items-center gap-2 md:gap-4 mt-2">
           <p>Letztes Update: {lastUpdated ?? "-"}</p>
-          <div className="flex gap-4">
+          <div className="flex flex-wrap justify-center gap-x-4 gap-y-2">
+            <YearReviewFooterLink />
             <Link
               href="/datenschutz"
               className="text-black/70 dark:text-gray-300 hover:text-black/90 dark:hover:text-white hover:underline transition-colors"

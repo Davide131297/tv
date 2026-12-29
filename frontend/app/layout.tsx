@@ -7,7 +7,7 @@ import ChatBot from "@/components/ChatBot";
 import { CookieBanner } from "@/components/CookieBanner";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Analytics } from "@vercel/analytics/next";
-//import YearReview2025Modal from "@/components/YearReview2025Modal";
+import YearReviewModal from "@/components/year-review/YearReviewModal";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -169,7 +169,7 @@ export default function RootLayout({
           <main className="grow">{children}</main>
           <Footer />
           {process.env.NEXT_PUBLIC_CHATBOXLive === "true" && <ChatBot />}
-          {/* <YearReview2025Modal />  Jahresrückblick 2025*/}
+          <YearReviewModal />
           <CookieBanner />
         </ThemeProvider>
         <Analytics />

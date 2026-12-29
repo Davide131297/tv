@@ -4,6 +4,7 @@ import Image from "next/image";
 import { supabaseServer as supabase } from "@/lib/supabase-server";
 import { AnimatedCounter } from "@/components/AnimatedCounter";
 import { getPartyBorderedBadgeClasses } from "@/lib/party-colors";
+import { YearReviewTeaser } from "@/components/year-review/YearReviewTriggers";
 
 export const metadata: Metadata = {
   title: "TV Politik Dashboard – Statistiken zu deutschen Polit-Talkshows",
@@ -193,6 +194,8 @@ export default async function Home() {
             Politiker-Auftritten.
           </p>
         </section>
+
+        <YearReviewTeaser />
 
         {/* Live Stats Section */}
         {stats && (
