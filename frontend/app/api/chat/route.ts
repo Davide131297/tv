@@ -3,6 +3,7 @@ export const runtime = "nodejs";
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { supabaseServer as supabase } from "@/lib/supabase-server";
+import { TOPIC_GROUPS, TOPICS } from "@/lib/topics";
 
 interface Message {
   role: "user" | "assistant" | "system";
@@ -49,13 +50,13 @@ Dir stehen folgende Tabellen zur Verfügung (Postgres, Schema "public"). Du darf
    - tv_channel (enum): "Das Erste", "ZDF", "RTL", "NTV", "Phoenix", "WELT", "Pro 7"
    - abgeordnetenwatch_url (text, kann NULL sein)
 
-2. tv_show_episode_political_areas — verknüpft Episoden mit Themen (mehrere Zeilen pro Episode möglich)
+2. tv_show_episode_political_areas — ALTE Themen-Zuordnung, nur Episoden bis 31.12.2026 (mehrere Zeilen pro Episode möglich)
    - show_name (text)
    - episode_date (date)
    - political_area_id (int) → Fremdschlüssel auf political_area.id
    - tv_channel (enum, siehe oben)
 
-3. political_area — Themenkatalog
+3. political_area — alter Themenkatalog (bis 31.12.2026)
    - id (int)
    - label (text): 1="Energie, Klima und Versorgungssicherheit", 2="Wirtschaft, Innovation und Wettbewerbsfähigkeit", 3="Sicherheit, Verteidigung und Außenpolitik", 4="Migration, Integration und gesellschaftlicher Zusammenhalt", 5="Haushalt, öffentliche Finanzen und Sozialpolitik", 6="Digitalisierung, Medien und Demokratie", 7="Kultur, Identität und Erinnerungspolitik"
 
@@ -68,11 +69,26 @@ Dir stehen folgende Tabellen zur Verfügung (Postgres, Schema "public"). Du darf
 6. episode_factchecks — Faktenchecks zu Episoden (bisher wenig Daten)
    - show_name (text), episode_date (date), core_statements (jsonb), fact_checks (jsonb), raw_analysis (text)
 
+7. tv_show_episode_topics — NEUE Themen-Zuordnung, nur Episoden ab 01.01.2027 (1 bis 3 Zeilen pro Episode)
+   - show_name (text), episode_date (date), tv_channel (enum, siehe oben)
+   - topic_id (int) → Fremdschlüssel auf political_topic.id
+   - is_primary (boolean): true beim Hauptthema, genau eines pro Episode
+
+8. political_topic — Unterthemen ab 2027
+   - id (int), group_id (int) → political_topic_group.id, description (text)
+   - label (text): ${TOPICS.map((t) => `${t.id}="${t.label}"`).join(", ")}
+
+9. political_topic_group — Oberbereiche ab 2027
+   - id (int)
+   - label (text): ${TOPIC_GROUPS.map((g) => `${g.id}="${g.label}"`).join(", ")}
+
 Regeln für die SQL-Generierung:
 - Schreibe genau EIN SELECT- oder WITH-Statement, keine anderen Tabellen, kein Semikolon außer optional am Ende.
 - Nutze KEINE anderen Tabellen als die oben genannten.
 - Nutze sinnvolle GROUP BY / ORDER BY / LIMIT je nach Frage (z.B. Rankings mit ORDER BY count(*) DESC).
-- Für Themen-Fragen: JOIN tv_show_episode_political_areas mit political_area über political_area_id.
+- Für Themen-Fragen bis 31.12.2026: JOIN tv_show_episode_political_areas mit political_area über political_area_id.
+- Für Themen-Fragen ab 01.01.2027: JOIN tv_show_episode_topics mit political_topic über topic_id, bei Oberbereichen zusätzlich political_topic_group über group_id.
+- Betrifft eine Themen-Frage beide Zeiträume, verbinde beide Abfragen mit UNION ALL. Die alten und neuen Themen sind nicht deckungsgleich.
 - WICHTIG: Bei Statistiken/Rankings/Zählungen über mehrere oder alle Sendungen hinweg (z.B. "welche Partei am häufigsten", "Top-Politiker gesamt") MUSS die Query show_name NOT IN (${EXCLUDED_SHOWS.map((s) => `'${s}'`).join(", ")}) filtern — diese Sendungen werden im Dashboard aus allen Gesamt-Statistiken ausgeschlossen. Nur wenn der Nutzer explizit nach einer dieser Sendungen fragt (z.B. "wer war bei ${EXCLUDED_SHOWS[0]}"), beziehe sie für DIESE Sendung mit ein.
 - Gib IMMER nur die SQL-Query zurück, in einem \`\`\`sql-Codeblock, ohne Erklärung davor oder danach.
 `;

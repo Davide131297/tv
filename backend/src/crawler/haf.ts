@@ -2,16 +2,15 @@ import {
   getExistingEpisodeDates,
   insertMultipleTvShowPoliticians,
   insertMultipleShowLinks,
-  insertEpisodePoliticalAreas,
   checkPolitician,
   extractGuestsWithAI,
-  getPoliticalArea,
   fetchArdSynopsis,
   buildArdItemApiUrl,
   extractArdAssetId,
 } from "../lib/utils.js";
 import axios from "axios";
 import * as cheerio from "cheerio";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 interface EpisodeLink {
   wdrUrl: string;
@@ -522,9 +521,6 @@ export default async function crawlHartAberFair(): Promise<void> {
         continue;
       }
 
-      // Politische Themenbereiche
-      const politicalAreaIds = await getPoliticalArea(description);
-
       // Politiker prüfen
       const politicians = await processPoliticians(guestNames);
 
@@ -549,13 +545,12 @@ export default async function crawlHartAberFair(): Promise<void> {
       });
 
       // Politische Themenbereiche speichern
-      if (politicalAreaIds?.length) {
-        await insertEpisodePoliticalAreas(
-          "Hart aber fair",
-          ep.date,
-          politicalAreaIds,
-        );
-      }
+      await classifyAndStoreTopics({
+        showName: "Hart aber fair",
+        episodeDate: ep.date,
+        tvChannel: "Das Erste",
+        text: description,
+      });
 
       episodesProcessed++;
 

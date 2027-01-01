@@ -8,10 +8,14 @@ import PoliticalAreasTable from "./PoliticalAreasTable";
 import { useYearList } from "@/hooks/useYearList";
 import TopicPartyHeatmap from "@/components/TopicPartyHeatmap";
 import PartyDominanceChart from "@/components/PartyDominanceChart";
+import TopicsView from "@/components/TopicsView";
+import type { EpisodeTopicRow, TopicTaxonomy } from "@/lib/topic-stats";
 
 interface PoliticalAreasPageContentProps {
   initialStats: PoliticalAreaStats[];
   initialRows: PoliticalAreaEpisodeRow[];
+  topicRows: EpisodeTopicRow[];
+  taxonomy: TopicTaxonomy;
   initialShow: string;
   initialYear: string;
   initialChannel?: string;
@@ -20,6 +24,8 @@ interface PoliticalAreasPageContentProps {
 export default function PoliticalAreasPageContent({
   initialStats,
   initialRows,
+  topicRows,
+  taxonomy,
   initialShow,
   initialYear,
   initialChannel,
@@ -59,28 +65,61 @@ export default function PoliticalAreasPageContent({
         </div>
       ) : (
         <div className="relative">
-          <PoliticalAreasChart
-            data={initialStats}
-            rows={initialRows}
-            selectedShow={initialShow}
-            selectedYear={initialYear}
-            years={years}
-            handleYearChange={handleYearChange}
-          />
+          {initialYear === "all" && (
+            <div className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-100">
+              {taxonomy === "v2"
+                ? "Die feineren Themen werden erst für Sendungen ab dem 01.01.2027 erfasst. Ältere Sendungen findest du in der bisherigen Einteilung."
+                : "Du siehst die bisherige Einteilung mit 7 Themenbereichen für Sendungen bis zum 31.12.2026."}{" "}
+              <button
+                type="button"
+                className="cursor-pointer font-medium underline underline-offset-2"
+                onClick={() =>
+                  updateUrl({ taxonomy: taxonomy === "v2" ? "v1" : "v2" })
+                }
+              >
+                {taxonomy === "v2"
+                  ? "Zur bisherigen Ansicht (bis 2026)"
+                  : "Zur neuen Ansicht (ab 2027)"}
+              </button>
+            </div>
+          )}
 
-          {/* Themen-Details Tabelle */}
-          <PoliticalAreasTable politicalAreaStats={initialStats} />
+          {taxonomy === "v2" ? (
+            <TopicsView
+              rows={topicRows}
+              selectedShow={initialShow}
+              selectedYear={initialYear}
+              years={years}
+              onYearChange={handleYearChange}
+            />
+          ) : (
+            <>
+              <PoliticalAreasChart
+                data={initialStats}
+                rows={initialRows}
+                selectedShow={initialShow}
+                selectedYear={initialYear}
+                years={years}
+                handleYearChange={handleYearChange}
+              />
+
+              {/* Themen-Details Tabelle */}
+              <PoliticalAreasTable politicalAreaStats={initialStats} />
+            </>
+          )}
 
           {/* Themen-Partei Matrix */}
           <TopicPartyHeatmap
             selectedShow={initialShow}
             selectedYear={initialYear}
+            taxonomy={taxonomy}
           />
 
           {/* Partei-Dominanz Analyse */}
           <PartyDominanceChart
             selectedShow={initialShow}
             selectedYear={initialYear}
+            taxonomy={taxonomy}
           />
         </div>
       )}

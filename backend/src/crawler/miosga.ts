@@ -3,11 +3,10 @@ import {
   checkPolitician,
   extractGuestsWithAI,
   getExistingEpisodeDates,
-  getPoliticalArea,
-  insertEpisodePoliticalAreas,
   insertMultipleShowLinks,
   insertMultipleTvShowPoliticians,
 } from "../lib/utils.js";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 const ARD_AUDIO_BASE_URL = "https://www.ardaudiothek.de";
 const ARD_GRAPHQL_URL = "https://api.ardaudiothek.de/graphql";
@@ -226,9 +225,6 @@ async function processEpisodes(episodes: MiosgaEpisode[]): Promise<void> {
         continue;
       }
 
-      const politicalAreaIds = await getPoliticalArea(
-        episode.description || episode.title,
-      );
       const politicians = await processPoliticians(episode);
       const guestNames = episode.guests.map((guest) => guest.name);
 
@@ -252,13 +248,12 @@ async function processEpisodes(episodes: MiosgaEpisode[]): Promise<void> {
         totalPoliticiansInserted += inserted;
       }
 
-      if (politicalAreaIds.length > 0) {
-        await insertEpisodePoliticalAreas(
-          "Caren Miosga",
-          episode.date,
-          politicalAreaIds,
-        );
-      }
+      await classifyAndStoreTopics({
+        showName: "Caren Miosga",
+        episodeDate: episode.date,
+        tvChannel: "Das Erste",
+        text: episode.description || episode.title,
+      });
 
       episodesProcessed++;
     } catch (error) {

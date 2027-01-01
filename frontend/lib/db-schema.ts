@@ -13,7 +13,7 @@ Verfügbare Tabellen:
    - abgeordnetenwatch_url (text)
    - created_at, updated_at (timestamp)
 
-2. tv_show_episode_political_areas:
+2. tv_show_episode_political_areas (nur Episoden bis 31.12.2026):
    - id (bigint)
    - show_name (text)
    - episode_date (date)
@@ -30,6 +30,29 @@ Verfügbare Tabellen:
 4. political_area (referenziert):
    - id (smallint)
    - name (text) - Name des politischen Themas
+
+5. tv_show_episode_topics (nur Episoden ab 01.01.2027):
+   - id (bigint)
+   - show_name (text)
+   - episode_date (date)
+   - tv_channel (enum: ARD, ZDF, Phoenix)
+   - topic_id (smallint) - verweist auf political_topic
+   - is_primary (boolean) - Hauptthema der Episode
+   - classifier_version (text)
+   - created_at (timestamp)
+
+6. political_topic (Unterthemen ab 2027):
+   - id (smallint)
+   - group_id (smallint) - verweist auf political_topic_group
+   - label (text)
+   - description (text)
+   - active (boolean)
+
+7. political_topic_group (Oberbereiche ab 2027):
+   - id (smallint)
+   - label (text)
+   - color (text)
+   - sort_order (smallint)
 
 Beispiel-Sendungen: "Markus Lanz", "Maybrit Illner", "Caren Miosga", "Maischberger", "Hart aber fair", "Phoenix Runde", "Phoenix Persönlich", "Pinar Atalay", "Blome & Pfeffer"
 Beispiel-Parteien: "CDU", "SPD", "BÜNDNIS 90/DIE GRÜNEN", "FDP", "Die Linke", "AfD", "CSU"

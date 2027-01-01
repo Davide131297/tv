@@ -1,0 +1,69 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`erzeugt einen stabilen Prompt 1`] = `
+"Ordne die folgende Talkshow-Folge den Themen aus der Liste zu.
+
+THEMEN:
+Energie, Klima & Verkehr:
+- 101 Klimaschutz & Klimapolitik: Klimaziele, CO₂-Preis, Klimaschutzgesetz, Klimaproteste
+- 102 Energiepreise & Versorgung: Strom-/Gaspreise, Netze, Atom/Kohle/Erneuerbare, Heizungsgesetz
+- 103 Verkehr & Mobilität: Auto/Verbrenner, Bahn, Deutschlandticket, Tempolimit
+
+Wirtschaft & Arbeit:
+- 201 Konjunktur & Industriestandort: Rezession, Wachstum, Standort, Bürokratie, Unternehmenskrisen
+- 202 Arbeitsmarkt, Löhne & Fachkräfte: Mindestlohn, Arbeitszeit, Streiks, Fachkräftemangel
+- 203 Handel & Zölle: Zölle, Handelskonflikte USA/China, Lieferketten
+- 204 Landwirtschaft & Ernährung: Bauern, Agrarsubventionen, Lebensmittelpreise
+
+Außen- & Sicherheitspolitik:
+- 301 Russland & Ukraine: Krieg, Waffenlieferungen, Waffenstillstand, Sanktionen
+- 302 Nahost: Israel, Gaza, Iran, Region
+- 303 USA & transatlantische Beziehungen: US-Regierung, NATO-Verhältnis, US-Politik
+- 304 Europäische Union: EU-Politik, EU-Institutionen, EU-Erweiterung
+- 305 Bundeswehr & Wehrpflicht: Aufrüstung, Wehrdienst, Verteidigungsausgaben
+
+Migration & Integration:
+- 401 Asyl & Grenzpolitik: Asylrecht, Grenzkontrollen, Abschiebungen, GEAS
+- 402 Integration & Staatsbürgerschaft: Einbürgerung, Sprache, Arbeitsmarktintegration
+
+Haushalt & Finanzen:
+- 501 Schuldenbremse & Bundeshaushalt: Haushaltsstreit, Sondervermögen, Schuldenbremse
+- 502 Steuern & Abgaben: Steuerreform, Entlastungen, Erbschaft-/Vermögensteuer
+
+Sozialstaat:
+- 601 Rente: Rentenniveau, Renteneintritt, Rentenpaket
+- 602 Bürgergeld & Grundsicherung: Bürgergeld, Sanktionen, Grundsicherung
+- 603 Gesundheit & Pflege: Krankenhausreform, Kassenbeiträge, Pflege
+- 604 Wohnen & Mieten: Mietpreise, Wohnungsbau, Mietpreisbremse
+
+Demokratie & Rechtsstaat:
+- 701 Parteien, Koalition & Wahlen: Regierungsarbeit, Koalitionsstreit, Wahlen, Umfragen
+- 702 Rechtsextremismus, AfD & Brandmauer: AfD, Verbotsverfahren, Brandmauer, Extremismus
+- 703 Innere Sicherheit & Kriminalität: Terror, Gewalttaten, Polizei, Clan-Kriminalität (nicht Bundeswehr)
+- 704 Justiz & Verfassung: Gerichte, BVerfG, Grundrechte, Rechtsstaat
+
+Medien & Digitales:
+- 801 Digitalisierung & KI: Digitale Verwaltung, KI, Tech-Konzerne
+- 802 Medien, Social Media & Desinformation: ÖRR, Plattformen, Fake News, Meinungsfreiheit
+
+Gesellschaft & Kultur:
+- 901 Bildung & Familie: Schule, Kita, Hochschule, Familienpolitik
+- 902 Erinnerungskultur & Antisemitismus: NS-Gedenken, Antisemitismus, Geschichtspolitik
+- 903 Gleichstellung & Identität: Gender, Diversität, Selbstbestimmung
+- 904 Religion & Werte: Kirchen, Islam, gesellschaftliche Werte
+- 905 Sonstiges / Unterhaltung: Nicht-politische Sendungsteile, Promi-/Lifestyle-Gäste
+
+REGELN:
+1. Wähle 1 bis 3 Themen: genau ein Hauptthema (primary) und höchstens zwei weitere (secondary, darf leer sein).
+2. Verwende nur IDs aus der Liste. Passt kein Thema, wähle 905 als Hauptthema.
+3. Vergib ein Thema nur, wenn es in der Folge substanziell besprochen wird. Eine bloße Erwähnung reicht nicht.
+4. Abgrenzungen:
+   - 703 ist innere Sicherheit, 305 ist Bundeswehr und Verteidigung.
+   - 501 ist der Haushalt, 602 sind Bürgergeld und Grundsicherung.
+   - Streitet die Koalition über ein Sachthema, hat das Sachthema Vorrang. 701 nur, wenn Parteien, Koalition oder Wahlen selbst das Thema sind.
+
+Antworte als JSON: {"primary": "<ID>", "secondary": ["<ID>"]}
+
+BESCHREIBUNG DER FOLGE:
+Beispieltext"
+`;

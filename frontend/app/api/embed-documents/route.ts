@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer as supabase } from "@/lib/supabase-server";
+import { getEpisodeTopics } from "@/lib/politics-data";
+import { TOPICS } from "@/lib/topics";
 
 export const runtime = "nodejs";
 
@@ -527,12 +529,25 @@ export async function GET(request: NextRequest) {
     const { data: politicalAreas } = await supabase
       .from("political_area")
       .select("id, label"); // Spalte heißt "label", nicht "name"
-    const { data: episodeAreas } = await supabase
+    const { data: legacyAreas } = await supabase
       .from("tv_show_episode_political_areas")
       .select("political_area_id, show_name, episode_date");
 
-    if (politicalAreas && episodeAreas) {
-      const areaMap = new Map(politicalAreas.map((a) => [a.id, a.label]));
+    if (politicalAreas && legacyAreas) {
+      // Folgen ab 2027 nutzen die neuen Unterthemen. Deren IDs (ab 101)
+      // überschneiden sich nicht mit den alten Themenbereichen (1–7).
+      const topicRows = await getEpisodeTopics({ show: "all", year: "all" });
+      const episodeAreas = [
+        ...legacyAreas,
+        ...topicRows.map((row) => ({
+          political_area_id: row.topic_id,
+          show_name: row.show_name,
+          episode_date: row.episode_date,
+        })),
+      ];
+      const areaMap = new Map<number, string>(
+        [...politicalAreas, ...TOPICS].map((a) => [a.id, a.label]),
+      );
 
       // Gesamt-Häufigkeit pro Thema
       const areaCounts: Record<string, number> = {};

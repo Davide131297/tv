@@ -107,6 +107,15 @@ export default function ApiDocsPage() {
           </div>
           <p className="text-gray-700 dark:text-gray-300 mb-4">
             Gibt Statistiken zu den in Sendungen diskutierten Themen zurück.
+            Enthält nur Sendungen bis zum 31.12.2026. Themen ab 2027 liefert{" "}
+            <code className="bg-slate-100 dark:bg-slate-800/80 px-1 rounded">
+              /api/v2/topics
+            </code>{" "}
+            mit denselben Parametern und zusätzlich{" "}
+            <code className="bg-slate-100 dark:bg-slate-800/80 px-1 rounded">
+              primary=true
+            </code>{" "}
+            (nur Hauptthemen).
           </p>
           <div className="overflow-x-auto">
             <table className="w-full text-sm text-left mb-4">

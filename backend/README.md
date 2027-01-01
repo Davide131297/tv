@@ -158,7 +158,9 @@ Die Crawler wurden optimiert, um so ressourcenschonend wie möglich zu arbeiten 
 
 Das Backend verwendet die **Google GenAI API** (`gemini-2.5-flash`), um:
 1. **Gäste zu extrahieren (`extractGuestsWithAI`):** Textbeschreibungen werden an die KI gesendet, um strukturierte Namen der Talkshowgäste zu erhalten.
-2. **Themen zu klassifizieren (`getPoliticalArea`):** Zu jeder Episode wird die Inhaltsbeschreibung analysiert, um sie einer oder mehreren vordefinierten politischen Kategorien (z. B. Wirtschaft, Umwelt, Soziales) zuzuordnen (gespeichert in `episode_political_areas`).
+2. **Themen zu klassifizieren (`classifyAndStoreTopics`):** Folgen ab dem 01.01.2027 bekommen ein Hauptthema und bis zu zwei weitere Themen aus einer festen Liste (`src/lib/topics.ts`), gespeichert in `tv_show_episode_topics`. Ältere Folgen nutzen weiter die 7 Themenbereiche (`tv_show_episode_political_areas`).
+
+Mit `npm run topics:dry-run` lässt sich die Themen-Klassifizierung an aktuellen Folgen testen, ohne in die Datenbank zu schreiben.
 
 ---
 
@@ -177,8 +179,9 @@ Das Backend befüllt folgende PostgreSQL-Tabellen:
 
 * `tv_show_politicians`: Speichert Gästelisten und Parteizugehörigkeit (Spalten: `show_name`, `episode_date`, `politician_name`, `party_name`, `tv_channel`, etc.).
 * `show_links`: Speichert die URLs zu den jeweiligen Mediathek-Beiträgen (`episode_url`, `episode_date`, `show_name`).
-* `political_areas`: Definiert Themengebiete wie Außenpolitik, Wirtschaft, Klimaschutz etc.
-* `episode_political_areas`: Mapping-Tabelle zwischen Episoden und zugeordneten politischen Themenbereichen.
+* `political_area`, `tv_show_episode_political_areas`: Alte Themenbereiche (T1–T7) und ihre Zuordnung, nur Folgen bis 31.12.2026.
+* `political_topic_group`, `political_topic`: Feste Themen-Taxonomie ab 2027 (9 Oberbereiche, 31 Unterthemen).
+* `tv_show_episode_topics`: Themen pro Folge ab 2027 (`topic_id`, `is_primary`, `classifier_version`).
 * `tv_ratings`: Einschaltquoten zu den jeweiligen Sendeterminen (`show_name`, `episode_date`, `market_share`, `viewers_millions`).
 
 ---

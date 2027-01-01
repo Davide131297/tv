@@ -3,13 +3,12 @@ import {
   insertMultipleTvShowPoliticians,
   getExistingEpisodeDates,
   insertMultipleShowLinks,
-  insertEpisodePoliticalAreas,
   checkPolitician,
   extractGuestsWithAI,
-  getPoliticalArea,
   fetchArdSynopsis,
   buildArdItemApiUrl,
 } from "../lib/utils.js";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 // ARD Mediathek API — Maischberger Widget-Endpunkt
 const WIDGET_API_URL =
@@ -236,7 +235,6 @@ export async function crawlNewMaischbergerEpisodes(): Promise<void> {
         continue;
       }
 
-      const politicalAreaIds = await getPoliticalArea(episode.description);
       const politicians = await processPoliticians(episode);
 
       const guestNames = episode.guests.map((guest) => guest.name);
@@ -265,13 +263,12 @@ export async function crawlNewMaischbergerEpisodes(): Promise<void> {
         episodeDate: episode.date,
       });
 
-      if (politicalAreaIds && politicalAreaIds.length > 0) {
-        await insertEpisodePoliticalAreas(
-          "Maischberger",
-          episode.date,
-          politicalAreaIds,
-        );
-      }
+      await classifyAndStoreTopics({
+        showName: "Maischberger",
+        episodeDate: episode.date,
+        tvChannel: "Das Erste",
+        text: episode.description,
+      });
 
       episodesProcessed++;
     } catch (error) {
@@ -338,7 +335,6 @@ export async function crawlMaischbergerFull(): Promise<void> {
         continue;
       }
 
-      const politicalAreaIds = await getPoliticalArea(episode.description);
       const politicians = await processPoliticians(episode);
 
       const guestNames = episode.guests.map((guest) => guest.name);
@@ -362,13 +358,12 @@ export async function crawlMaischbergerFull(): Promise<void> {
         totalPoliticiansInserted += inserted;
       }
 
-      if (politicalAreaIds && politicalAreaIds.length > 0) {
-        await insertEpisodePoliticalAreas(
-          "Maischberger",
-          episode.date,
-          politicalAreaIds,
-        );
-      }
+      await classifyAndStoreTopics({
+        showName: "Maischberger",
+        episodeDate: episode.date,
+        tvChannel: "Das Erste",
+        text: episode.description,
+      });
 
       episodesProcessed++;
     } catch (error) {

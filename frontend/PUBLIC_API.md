@@ -46,6 +46,8 @@ Gibt die Häufigkeit von Parteiauftritten im Zeitverlauf zurück, gruppiert nach
 
 **Endpunkt**: `GET /political-areas`
 
+> **Hinweis:** Dieser Endpunkt enthält nur Sendungen bis zum 31.12.2026. Für Sendungen ab dem 01.01.2027 gibt es [`/api/v2/topics`](#5-themen-ab-2027-v2).
+
 Gibt Statistiken zu den in Sendungen diskutierten politischen Themen zurück. Ohne Parameter werden alle Jahre und Sendungen berücksichtigt.
 
 ### Parameter
@@ -235,5 +237,57 @@ Gibt eine Matrix von Parteien vs. diskutierten Themen zurück.
     "parties": [...],
     "matrix": [ { "party": "CDU", "topicId": 1, "count": 5 } ]
   }
+}
+```
+
+---
+
+## 5. Themen ab 2027 (v2)
+
+**Endpunkt**: `GET https://polittalk-watcher.de/api/v2/topics`
+
+Gibt die Themen von Sendungen ab dem 01.01.2027 zurück, gruppiert nach Oberbereichen mit Unterthemen. Jede Sendung hat genau ein Hauptthema und bis zu zwei weitere Themen.
+
+### Parameter
+
+| Parameter    | Typ    | Erforderlich | Beschreibung                                       |
+| ------------ | ------ | ------------ | -------------------------------------------------- |
+| `year`       | string | Nein         | Filter nach Jahr (z.B. `2027`).                    |
+| `show`       | string | Nein         | Filter nach Sendungsname.                          |
+| `tv_channel` | string | Nein         | Filter nach TV-Sender.                             |
+| `primary`    | string | Nein         | `true` zählt nur das Hauptthema jeder Sendung.     |
+
+`count` ist die Anzahl der Sendungen. Hat eine Sendung mehrere Unterthemen aus einem Oberbereich, zählt sie dort nur einmal. „Sonstiges / Unterhaltung“ (`905`) wird als eigener Bereich ausgegeben.
+
+### Antwort-Beispiel
+
+```json
+{
+  "success": true,
+  "data": [
+    {
+      "id": 3,
+      "label": "Außen- & Sicherheitspolitik",
+      "color": "#ea580c",
+      "count": 12,
+      "topics": [
+        {
+          "id": 301,
+          "label": "Russland & Ukraine",
+          "description": "Krieg, Waffenlieferungen, Waffenstillstand, Sanktionen",
+          "count": 9
+        }
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "show_name": "Markus Lanz",
+      "episode_date": "2027-01-12",
+      "topic_id": 301,
+      "is_primary": true
+    }
+  ],
+  "total_episodes": 30
 }
 ```

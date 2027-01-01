@@ -10,9 +10,9 @@ dotenv.config();
 
 // Google GenAI setup (Lazy Initialization)
 let googleAI: GoogleGenAI | null = null;
-const googleModel = process.env.GOOGLE_AI_MODEL || "gemini-2.5-flash";
+export const googleModel = process.env.GOOGLE_AI_MODEL || "gemini-2.5-flash";
 
-function getGoogleAI(): GoogleGenAI {
+export function getGoogleAI(): GoogleGenAI {
   if (!googleAI) {
     googleAI = new GoogleGenAI({});
     console.log("✅ Google Gen AI initialisiert");
@@ -26,7 +26,7 @@ let lastRequestTime = 0;
 const REQUEST_DELAY_MS = 4000;
 const MAX_RETRIES = 3;
 
-async function waitForRateLimit(): Promise<void> {
+export async function waitForRateLimit(): Promise<void> {
   const now = Date.now();
   const timeSinceLastRequest = now - lastRequestTime;
 
