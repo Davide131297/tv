@@ -14,7 +14,9 @@ import {
 export const CLASSIFIER_VERSION = "v2-2027-01";
 
 const MAX_TOPICS = 3;
-const MAX_ATTEMPTS = 3;
+const MAX_ATTEMPTS = 4;
+/** Wartezeit nach dem 1., 2. und 3. Fehlversuch (Überlastung, Anfragelimit) */
+const RETRY_DELAYS_MS = [5_000, 15_000, 45_000];
 const TOPIC_IDS = TOPICS.map((topic) => topic.id);
 
 export interface EpisodeTopics {
@@ -43,11 +45,12 @@ ${topicList}
 REGELN:
 1. Wähle 1 bis 3 Themen: genau ein Hauptthema (primary) und höchstens zwei weitere (secondary, darf leer sein).
 2. Verwende nur IDs aus der Liste. Passt kein Thema, wähle 905 als Hauptthema.
-3. Vergib ein Thema nur, wenn es in der Folge substanziell besprochen wird. Eine bloße Erwähnung reicht nicht.
+3. Vergib ein Thema nur, wenn es in der Folge substanziell besprochen wird. Eine bloße Erwähnung reicht nicht. Wer zu Gast ist und welcher Partei die Gäste angehören, ist kein Hinweis auf ein Thema. Lass secondary im Zweifel leer.
 4. Abgrenzungen:
    - 703 ist innere Sicherheit, 305 ist Bundeswehr und Verteidigung.
    - 501 ist der Haushalt, 602 sind Bürgergeld und Grundsicherung.
    - Streitet die Koalition über ein Sachthema, hat das Sachthema Vorrang. 701 nur, wenn Parteien, Koalition oder Wahlen selbst das Thema sind.
+   - 702 nur, wenn die AfD oder Rechtsextremismus ausdrücklich besprochen wird. Steht die AfD im Mittelpunkt, auch als Regierungspartei, ist 702 das Hauptthema. Geht es vor allem um die Folgen für andere Parteien oder die Koalition, ist 701 das Hauptthema.
 
 Antworte als JSON: {"primary": "<ID>", "secondary": ["<ID>"]}
 
@@ -169,6 +172,11 @@ export async function classifyEpisodeTopics(
       console.error(
         `❌ Themen-Klassifizierung fehlgeschlagen (Versuch ${attempt}/${MAX_ATTEMPTS}):`,
         error instanceof Error ? error.message : error,
+      );
+    }
+    if (attempt < MAX_ATTEMPTS) {
+      await new Promise((resolve) =>
+        setTimeout(resolve, RETRY_DELAYS_MS[attempt - 1]),
       );
     }
   }

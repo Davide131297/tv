@@ -2,7 +2,6 @@
 // Schreibt nichts in die Datenbank.
 //
 // Aufruf (im Ordner backend/): npm run topics:dry-run -- [Folgen pro Sendung]
-import axios from "axios";
 import { classifyEpisodeTopics } from "../lib/topic-classifier.js";
 import { TOPICS } from "../lib/topics.js";
 
@@ -24,9 +23,10 @@ interface MediathekItem {
 }
 
 async function fetchEpisodes(show: string): Promise<MediathekItem[]> {
-  const { data } = await axios.post(
-    "https://mediathekviewweb.de/api/query",
-    JSON.stringify({
+  const response = await fetch("https://mediathekviewweb.de/api/query", {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({
       queries: [{ fields: ["topic"], query: show }],
       sortBy: "timestamp",
       sortOrder: "desc",
@@ -34,12 +34,15 @@ async function fetchEpisodes(show: string): Promise<MediathekItem[]> {
       offset: 0,
       size: 50,
     }),
-    { headers: { "Content-Type": "text/plain" } },
-  );
+  });
+  if (!response.ok) throw new Error(`Mediathek-API: HTTP ${response.status}`);
+  const data = (await response.json()) as {
+    result: { results: MediathekItem[] };
+  };
 
   // Gebärdensprache- und Audiodeskriptions-Fassungen laufen am selben Tag
   const byDay = new Map<string, MediathekItem>();
-  for (const item of data.result.results as MediathekItem[]) {
+  for (const item of data.result.results) {
     if (item.duration < MIN_DURATION_SECONDS || !item.description) continue;
     const day = new Date(item.timestamp * 1000).toISOString().slice(0, 10);
     if (!byDay.has(day)) byDay.set(day, item);
@@ -71,6 +74,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error("❌ Testlauf abgebrochen:", error);
+  console.error("❌ Testlauf abgebrochen:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });

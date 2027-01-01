@@ -149,7 +149,7 @@ describe("classifyAndStoreTopics", () => {
       episodeDate: "2027-01-05",
     });
     expect(count).toBe(0);
-    expect(generateContent).toHaveBeenCalledTimes(3);
+    expect(generateContent).toHaveBeenCalledTimes(4);
     expect(inserts).toEqual([]);
   });
 
