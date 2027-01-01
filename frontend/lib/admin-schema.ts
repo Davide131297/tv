@@ -27,6 +27,21 @@ export const ADMIN_TABLES: Record<string, AdminTableConfig> = {
     description: "Stammdaten der politischen Themenfelder.",
     primaryKey: "id",
   },
+  tv_show_episode_topics: {
+    label: "Episode Topics",
+    description: "Zuordnung der Unterthemen zu Episoden ab 2027.",
+    primaryKey: "id",
+  },
+  political_topic: {
+    label: "Political Topics",
+    description: "Stammdaten der Unterthemen ab 2027.",
+    primaryKey: "id",
+  },
+  political_topic_group: {
+    label: "Political Topic Groups",
+    description: "Stammdaten der Oberbereiche ab 2027.",
+    primaryKey: "id",
+  },
   feedback: {
     label: "Feedback",
     description: "Nutzerfeedback und offene Meldungen.",

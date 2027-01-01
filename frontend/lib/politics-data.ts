@@ -9,6 +9,12 @@ import type {
 } from "@/types";
 import type { AppearanceRow } from "./election-phase-analysis";
 import {
+  getTopicBucketId,
+  TOPIC_BUCKETS,
+  type EpisodeTopicRow,
+  type TopicTaxonomy,
+} from "./topic-stats";
+import {
   buildYearReview,
   type ReviewAppearance,
   type ReviewRating,
@@ -296,6 +302,82 @@ export async function getPoliticalAreas(params: {
     .sort((a, b) => b.count - a.count);
 
   return { stats, rows: data };
+}
+
+// Supabase liefert höchstens 1000 Zeilen pro Anfrage
+const PAGE_SIZE = 1000;
+
+/** Themen-Zuordnungen der neuen Taxonomie (Folgen ab 01.01.2027). */
+export async function getEpisodeTopics(params: {
+  show?: string | null;
+  year?: string | null;
+  tv_channel?: string | null;
+}): Promise<EpisodeTopicRow[]> {
+  const rows: EpisodeTopicRow[] = [];
+
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await applyShowFilter(
+      supabase
+        .from("tv_show_episode_topics")
+        .select("show_name, episode_date, topic_id, is_primary"),
+      params.show ?? null,
+      params.year,
+      params.tv_channel,
+    )
+      .order("id")
+      .range(from, from + PAGE_SIZE - 1);
+
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) return rows;
+  }
+}
+
+/**
+ * Themen-Definitionen und Episoden-Zuordnungen für die Partei-Auswertungen.
+ * In der neuen Taxonomie zählt jeder Oberbereich pro Folge nur einmal.
+ */
+export async function getTopicAssignments(
+  taxonomy: TopicTaxonomy,
+  showName: string | null,
+  year: string | null,
+  tv_channel: string | null,
+): Promise<{
+  definitions: { id: number; label: string | null }[];
+  assignments: { show_name: string; episode_date: string; topic_id: number }[];
+}> {
+  if (taxonomy === "v2") {
+    const rows = await getEpisodeTopics({ show: showName, year, tv_channel });
+    const unique = new Map(
+      rows.map(({ show_name, episode_date, topic_id }) => {
+        const bucketId = getTopicBucketId(topic_id);
+        return [
+          `${show_name}|${episode_date}|${bucketId}`,
+          { show_name, episode_date, topic_id: bucketId },
+        ];
+      }),
+    );
+    return {
+      definitions: TOPIC_BUCKETS.map(({ id, label }) => ({ id, label })),
+      assignments: [...unique.values()],
+    };
+  }
+
+  const [definitions, assignments] = await Promise.all([
+    supabase.from("political_area").select("id, label"),
+    applyShowFilter(
+      supabase
+        .from("tv_show_episode_political_areas")
+        .select("show_name, episode_date, topic_id:political_area_id"),
+      showName,
+      year,
+      tv_channel,
+    ).limit(10000),
+  ]);
+  const error = definitions.error || assignments.error;
+  if (error) throw error;
+
+  return { definitions: definitions.data!, assignments: assignments.data };
 }
 
 export async function getEpisodesWithPoliticians(params: {

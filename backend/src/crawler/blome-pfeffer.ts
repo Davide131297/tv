@@ -4,9 +4,9 @@ import {
   getLatestEpisodeDate,
   insertMultipleShowLinks,
   checkPolitician,
-  insertEpisodePoliticalAreas,
 } from "../lib/utils.js";
-import { getPoliticalArea, extractGuestsWithAI } from "../lib/utils.js";
+import { extractGuestsWithAI } from "../lib/utils.js";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 const LIST_URL = "https://plus.rtl.de/podcast/blome-pfeffer-sbtnrvt7l97b3";
 
@@ -168,27 +168,12 @@ export default async function CrawlBlomePfeffer() {
             }
 
             // Extrahiere und speichere politische Themenbereiche aus der Episoden-Beschreibung
-            try {
-              const areaIds = await getPoliticalArea(
-                ep.description || ep.title,
-              );
-              if (Array.isArray(areaIds) && areaIds.length > 0) {
-                const insertedAreas = await insertEpisodePoliticalAreas(
-                  "Blome & Pfeffer",
-                  ep.isoDate!,
-                  areaIds,
-                );
-                totalPoliticalAreasInserted += insertedAreas;
-                console.log(
-                  `🏷️ Themenbereiche für Folge "${ep.title}" gespeichert: ${insertedAreas}/${areaIds.length}`,
-                );
-              }
-            } catch (areaErr) {
-              console.error(
-                `❌ Fehler beim Ermitteln/Speichern der Themenbereiche für ${ep.title}:`,
-                areaErr,
-              );
-            }
+            totalPoliticalAreasInserted += await classifyAndStoreTopics({
+              showName: "Blome & Pfeffer",
+              episodeDate: ep.isoDate!,
+              tvChannel: "NTV",
+              text: ep.description || ep.title,
+            });
           }
         } catch (aiErr) {
           console.error("❌ Fehler bei AI-Analyse der Beschreibung:", aiErr);

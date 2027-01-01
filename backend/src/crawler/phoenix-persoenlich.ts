@@ -4,9 +4,9 @@ import {
   getLatestEpisodeDate,
   insertMultipleShowLinks,
   checkPolitician,
-  insertEpisodePoliticalAreas,
 } from "../lib/utils.js";
-import { getPoliticalArea, extractGuestsWithAI } from "../lib/utils.js";
+import { extractGuestsWithAI } from "../lib/utils.js";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 const LIST_URL =
   "https://www.phoenix.de/sendungen/gespraeche/phoenix-persoenlich-s-121511.html";
@@ -251,18 +251,12 @@ export default async function CrawlPhoenixPersönlich() {
           });
 
           // Analysiere politische Themen (verwende den Titel)
-          const politicalAreaIds =
-            (await getPoliticalArea(episode.title + " " + guestsText)) || [];
-
-          // Speichere politische Themenbereiche
-          if (politicalAreaIds.length > 0) {
-            const insertedAreas = await insertEpisodePoliticalAreas(
-              "Phoenix Persönlich",
-              episodeDate,
-              politicalAreaIds,
-            );
-            totalPoliticalAreasInserted += insertedAreas;
-          }
+          totalPoliticalAreasInserted += await classifyAndStoreTopics({
+            showName: "Phoenix Persönlich",
+            episodeDate: episodeDate,
+            tvChannel: "Phoenix",
+            text: episode.title + " " + guestsText,
+          });
         }
       } catch (error) {
         console.error(

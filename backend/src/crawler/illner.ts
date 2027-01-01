@@ -4,10 +4,8 @@ import {
   insertMultipleTvShowPoliticians,
   getLatestEpisodeDate,
   insertMultipleShowLinks,
-  insertEpisodePoliticalAreas,
   checkPolitician,
 } from "../lib/utils.js";
-import { getPoliticalArea } from "../lib/utils.js";
 import {
   parseISODateFromUrl,
   acceptCookieBanner,
@@ -24,6 +22,7 @@ import {
   ZdfEpisode,
   ZdfSeasonResult
 } from "../lib/zdf-api.js";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 const currentYear = new Date().getFullYear();
 const LIST_URL = `https://www.zdf.de/talk/maybrit-illner-128?staffel=${currentYear}`;
@@ -406,12 +405,6 @@ async function crawlNewMaybritIllnerEpisodesPuppeteer(latestDbDate: string | nul
         );
 
         if (politicians.length > 0) {
-          let politicalAreaIds: number[] = [];
-          if (description) {
-            const areas = await getPoliticalArea(description);
-            politicalAreaIds = areas || [];
-          }
-
           const inserted = await insertMultipleTvShowPoliticians(
             "ZDF",
             "Maybrit Illner",
@@ -421,13 +414,12 @@ async function crawlNewMaybritIllnerEpisodesPuppeteer(latestDbDate: string | nul
 
           totalPoliticiansInserted += inserted;
 
-          if (politicalAreaIds && politicalAreaIds.length > 0) {
-            await insertEpisodePoliticalAreas(
-              "Maybrit Illner",
-              episode.date,
-              politicalAreaIds,
-            );
-          }
+          await classifyAndStoreTopics({
+            showName: "Maybrit Illner",
+            episodeDate: episode.date,
+            tvChannel: "ZDF",
+            text: description,
+          });
         }
 
         episodesProcessed++;
@@ -545,12 +537,6 @@ async function crawlAllMaybritIllnerEpisodesPuppeteer(): Promise<void> {
         }
 
         if (politicians.length > 0) {
-          let politicalAreaIds: number[] = [];
-          if (description) {
-            const areas = await getPoliticalArea(description);
-            politicalAreaIds = areas || [];
-          }
-
           const inserted = await insertMultipleTvShowPoliticians(
             "ZDF",
             "Maybrit Illner",
@@ -559,13 +545,12 @@ async function crawlAllMaybritIllnerEpisodesPuppeteer(): Promise<void> {
           );
           totalPoliticiansInserted += inserted;
 
-          if (politicalAreaIds && politicalAreaIds.length > 0) {
-            await insertEpisodePoliticalAreas(
-              "Maybrit Illner",
-              episode.date,
-              politicalAreaIds,
-            );
-          }
+          await classifyAndStoreTopics({
+            showName: "Maybrit Illner",
+            episodeDate: episode.date,
+            tvChannel: "ZDF",
+            text: description,
+          });
         }
 
         episodesProcessed++;
@@ -644,12 +629,6 @@ async function storeIllnerEpisodesInDb(episodesToStore: Array<{ url: string; dat
       );
 
       if (politicians.length > 0) {
-        let politicalAreaIds: number[] = [];
-        if (episode.description) {
-          const areas = await getPoliticalArea(episode.description);
-          politicalAreaIds = areas || [];
-        }
-
         const inserted = await insertMultipleTvShowPoliticians(
           "ZDF",
           "Maybrit Illner",
@@ -659,13 +638,12 @@ async function storeIllnerEpisodesInDb(episodesToStore: Array<{ url: string; dat
 
         totalPoliticiansInserted += inserted;
 
-        if (politicalAreaIds && politicalAreaIds.length > 0) {
-          await insertEpisodePoliticalAreas(
-            "Maybrit Illner",
-            episode.date,
-            politicalAreaIds,
-          );
-        }
+        await classifyAndStoreTopics({
+          showName: "Maybrit Illner",
+          episodeDate: episode.date,
+          tvChannel: "ZDF",
+          text: episode.description,
+        });
       }
 
       episodesProcessed++;

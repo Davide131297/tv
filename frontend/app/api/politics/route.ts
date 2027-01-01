@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseServer as supabase } from "@/lib/supabase-server";
-import { applyShowFilter, getSummaryStats, getDetailedAppearances } from "@/lib/politics-data";
+import {
+  applyShowFilter,
+  getSummaryStats,
+  getDetailedAppearances,
+  getTopicAssignments,
+} from "@/lib/politics-data";
+import { resolveTaxonomy } from "@/lib/topic-stats";
 
 // Types
 interface PartyStats {
@@ -33,6 +39,7 @@ export async function GET(request: NextRequest) {
     const tv_channel = searchParams.get("tv_channel");
     const limit = parseInt(searchParams.get("limit") || "0");
     const offset = parseInt(searchParams.get("offset") || "0");
+    const taxonomy = resolveTaxonomy(year, searchParams.get("taxonomy"), "v1");
 
     switch (type) {
       case "party-stats": {
@@ -538,24 +545,9 @@ export async function GET(request: NextRequest) {
       }
 
       case "topic-party-matrix": {
-        // 1. Hole alle relevanten Topics (political_areas)
-        // Link-Tabelle
-        let topicQuery = supabase
-          .from("tv_show_episode_political_areas")
-          .select("show_name, episode_date, political_area_id");
-
-        topicQuery = applyShowFilter(topicQuery, showName, year, tv_channel);
-        const { data: topicData, error: topicError } =
-          await topicQuery.limit(10000);
-
-        if (topicError) throw topicError;
-
-        // Hole Topic-Labels aus der DB
-        const { data: topicDefinitions, error: defError } = await supabase
-          .from("political_area")
-          .select("id, label");
-
-        if (defError) throw defError;
+        // 1. Hole Themen-Definitionen und Zuordnungen der passenden Taxonomie
+        const { definitions: topicDefinitions, assignments: topicData } =
+          await getTopicAssignments(taxonomy, showName, year, tv_channel);
 
         // 2. Hole alle relevanten Politiker/Parteien
         let partyQuery = supabase
@@ -579,7 +571,7 @@ export async function GET(request: NextRequest) {
           if (!episodeTopics.has(key)) {
             episodeTopics.set(key, []);
           }
-          episodeTopics.get(key)!.push(row.political_area_id);
+          episodeTopics.get(key)!.push(row.topic_id);
         });
 
         // 4. Aggregiere Matrix (Topic x Partei)
@@ -667,23 +659,9 @@ export async function GET(request: NextRequest) {
 
         const totalAppearances = baselineData.length;
 
-        // 2. Get all topics
-        const { data: topicDefinitions, error: topicError } = await supabase
-          .from("political_area")
-          .select("id, label");
-
-        if (topicError) throw topicError;
-
-        // 3. Get topic-episode mappings
-        let topicQuery = supabase
-          .from("tv_show_episode_political_areas")
-          .select("show_name, episode_date, political_area_id");
-
-        topicQuery = applyShowFilter(topicQuery, showName, year, tv_channel);
-        const { data: topicData, error: topicDataError } =
-          await topicQuery.limit(10000);
-
-        if (topicDataError) throw topicDataError;
+        // 2./3. Get topics and topic-episode mappings of the matching taxonomy
+        const { definitions: topicDefinitions, assignments: topicData } =
+          await getTopicAssignments(taxonomy, showName, year, tv_channel);
 
         // 4. Get party-episode mappings
         let partyQuery = supabase
@@ -705,7 +683,7 @@ export async function GET(request: NextRequest) {
           if (!episodeTopics.has(key)) {
             episodeTopics.set(key, []);
           }
-          episodeTopics.get(key)!.push(row.political_area_id);
+          episodeTopics.get(key)!.push(row.topic_id);
         });
 
         // 6. Calculate party appearances per topic

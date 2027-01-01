@@ -1,7 +1,6 @@
 import {
   insertMultipleTvShowPoliticians,
   insertMultipleShowLinks,
-  insertEpisodePoliticalAreas,
   checkPolitician,
   getLatestEpisodeDate,
 } from "../lib/utils.js";
@@ -18,7 +17,6 @@ import {
   EpisodeResult,
 } from "../lib/crawler-utils.js";
 import { Page } from "puppeteer";
-import { getPoliticalArea } from "../lib/utils.js";
 import {
   fetchZdfSeasonEpisodes,
   getZdfEpisodeDate,
@@ -27,6 +25,7 @@ import {
   ZdfEpisode,
   ZdfSeasonResult
 } from "../lib/zdf-api.js";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 const LIST_URL = `https://www.zdf.de/talk/markus-lanz-114?staffel=$%7BcurrentYear%7D`;
 
@@ -490,12 +489,6 @@ async function storeEpisodesInDb(allResults: EpisodeResult[]) {
       }));
 
     if (politicians.length > 0) {
-      let politicalAreaIds: number[] = [];
-      if (episode.description) {
-        const areas = await getPoliticalArea(episode.description);
-        politicalAreaIds = areas || [];
-      }
-
       const inserted = await insertMultipleTvShowPoliticians(
         "ZDF",
         "Markus Lanz",
@@ -506,15 +499,12 @@ async function storeEpisodesInDb(allResults: EpisodeResult[]) {
       totalPoliticiansInserted += inserted;
       episodesWithPoliticians++;
 
-      if (politicalAreaIds && politicalAreaIds.length > 0) {
-        const insertedAreas = await insertEpisodePoliticalAreas(
-          "Markus Lanz",
-          episode.date,
-          politicalAreaIds,
-        );
-
-        totalPoliticalAreasInserted += insertedAreas;
-      }
+      totalPoliticalAreasInserted += await classifyAndStoreTopics({
+        showName: "Markus Lanz",
+        episodeDate: episode.date,
+        tvChannel: "ZDF",
+        text: episode.description,
+      });
     }
   }
 

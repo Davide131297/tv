@@ -4,9 +4,9 @@ import {
   getLatestEpisodeDate,
   insertMultipleShowLinks,
   checkPolitician,
-  insertEpisodePoliticalAreas,
 } from "../lib/utils.js";
-import { getPoliticalArea, extractGuestsWithAI } from "../lib/utils.js";
+import { extractGuestsWithAI } from "../lib/utils.js";
+import { classifyAndStoreTopics } from "../lib/topic-classifier.js";
 
 const LIST_URL = "https://plus.rtl.de/video-tv/shows/pinar-atalay-1041381";
 
@@ -177,19 +177,13 @@ export default async function CrawlPinarAtalay() {
         }
 
         // Speichere politische Themenbereiche
-        let politicalAreaIds: number[] = [];
-        if (politicians.length > 0 && episode.description) {
-          const areas = await getPoliticalArea(episode.description);
-          politicalAreaIds = areas || [];
-
-          if (politicalAreaIds.length > 0) {
-            const insertedAreas = await insertEpisodePoliticalAreas(
-              "Pinar Atalay",
-              episodeDate,
-              politicalAreaIds,
-            );
-            totalPoliticalAreasInserted += insertedAreas;
-          }
+        if (politicians.length > 0) {
+          totalPoliticalAreasInserted += await classifyAndStoreTopics({
+            showName: "Pinar Atalay",
+            episodeDate: episodeDate,
+            tvChannel: "NTV",
+            text: episode.description,
+          });
         }
       } catch (error) {
         console.error(

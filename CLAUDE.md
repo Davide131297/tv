@@ -64,7 +64,13 @@ ZDF/ARD/RTL Mediathek websites
 - `types.ts` — Central TypeScript type definitions
 
 ### Database (Supabase PostgreSQL)
-Main tables: `tv_show_politicians` (guest appearances), `tv_show_episode_political_areas` (episode topics), `show_links` (episode URLs), `political_areas` (topic categories).
+Main tables: `tv_show_politicians` (guest appearances), `show_links` (episode URLs).
+
+Topics use two taxonomies, chosen by `episode_date`:
+- **Until 2026-12-31** (read-only archive): `tv_show_episode_political_areas` → `political_area` (T1–T7).
+- **From 2027-01-01**: `tv_show_episode_topics` → `political_topic` (31 fixed subtopics) → `political_topic_group` (9 groups). The source of truth is `backend/src/lib/topics.ts`; `frontend/lib/topics.ts` must stay an identical copy (enforced by a test), and changes also need a migration in `supabase/migrations/`.
+
+Crawlers store topics only via `classifyAndStoreTopics` (`backend/src/lib/topic-classifier.ts`), which picks the right taxonomy.
 
 ### Automation (GitHub Actions)
 - **`crawl-weekly.yml`** — Calls the backend `GET /api/crawl/all` (Cloud Run, `BACKEND_URL`) every Monday at 2 AM UTC

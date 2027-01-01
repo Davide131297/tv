@@ -2,11 +2,13 @@
 
 import { useState, useEffect } from "react";
 import { FETCH_HEADERS, cn } from "@/lib/utils";
+import type { TopicTaxonomy } from "@/lib/topic-stats";
 import { getPartyBorderedBadgeClasses } from "@/lib/party-colors";
 
 interface PartyDominanceProps {
   selectedShow: string;
   selectedYear: string;
+  taxonomy: TopicTaxonomy;
 }
 
 interface PartyDominance {
@@ -39,6 +41,7 @@ interface DominanceData {
 export default function PartyDominanceChart({
   selectedShow,
   selectedYear,
+  taxonomy,
 }: PartyDominanceProps) {
   const [data, setData] = useState<DominanceData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -50,6 +53,7 @@ export default function PartyDominanceChart({
         setLoading(true);
         const params = new URLSearchParams();
         params.append("type", "topic-party-dominance");
+        params.append("taxonomy", taxonomy);
         if (selectedShow && selectedShow !== "all") {
           params.append("show", selectedShow);
         }
@@ -75,7 +79,7 @@ export default function PartyDominanceChart({
     }
 
     fetchDominance();
-  }, [selectedShow, selectedYear]);
+  }, [selectedShow, selectedYear, taxonomy]);
 
   if (loading)
     return (

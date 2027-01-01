@@ -2,10 +2,12 @@
 
 import { useState, useEffect } from "react";
 import { FETCH_HEADERS, cn } from "@/lib/utils";
+import type { TopicTaxonomy } from "@/lib/topic-stats";
 
 interface TopicPartyHeatmapProps {
   selectedShow: string;
   selectedYear: string;
+  taxonomy: TopicTaxonomy;
 }
 
 interface MatrixData {
@@ -17,6 +19,7 @@ interface MatrixData {
 export default function TopicPartyHeatmap({
   selectedShow,
   selectedYear,
+  taxonomy,
 }: TopicPartyHeatmapProps) {
   const [data, setData] = useState<MatrixData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,6 +31,7 @@ export default function TopicPartyHeatmap({
         setLoading(true);
         const params = new URLSearchParams();
         params.append("type", "topic-party-matrix");
+        params.append("taxonomy", taxonomy);
         if (selectedShow && selectedShow !== "all") {
           params.append("show", selectedShow);
         }
@@ -53,7 +57,7 @@ export default function TopicPartyHeatmap({
     }
 
     fetchMatrix();
-  }, [selectedShow, selectedYear]);
+  }, [selectedShow, selectedYear, taxonomy]);
 
   if (loading)
     return (
