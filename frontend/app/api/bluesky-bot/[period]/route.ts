@@ -253,7 +253,7 @@ async function buildMonthlyPost() {
   }
 
   const partyCounts: Record<string, number> = {};
-  let totalGuests = 0;
+  let totalAppearances = 0;
 
   showsData.forEach((row) => {
     if (!row.party_name) {
@@ -261,7 +261,7 @@ async function buildMonthlyPost() {
     }
 
     partyCounts[row.party_name] = (partyCounts[row.party_name] || 0) + 1;
-    totalGuests++;
+    totalAppearances++;
   });
 
   const sortedParties = Object.entries(partyCounts).sort((a, b) => b[1] - a[1]);
@@ -284,12 +284,12 @@ async function buildMonthlyPost() {
     };
   }
 
-  let fullText = `Talkshow-Präsenz der Parteien im ${range.monthName} 📊\n\n`;
+  let fullText = `Talkshow-Auftritte nach Parteien im ${range.monthName} 📊\n\n`;
 
   sortedParties.forEach(([party, count]) => {
     fullText += `${party}: ${count}\n`;
   });
-  fullText += `\nGesamtanzahl Gäste: ${totalGuests}`;
+  fullText += `\nAuftritte von Parteimitgliedern insgesamt: ${totalAppearances}`;
 
   fullText += "\n\n#Polittalk";
 

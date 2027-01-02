@@ -63,12 +63,12 @@ export async function GET(request: NextRequest) {
 
     // 4. Aggregate Data (Count appearances per party)
     const partyCounts: Record<string, number> = {};
-    let totalGuests = 0;
+    let totalAppearances = 0;
 
     showsData.forEach((row) => {
       if (row.party_name) {
         partyCounts[row.party_name] = (partyCounts[row.party_name] || 0) + 1;
-        totalGuests++;
+        totalAppearances++;
       }
     });
 
@@ -78,7 +78,7 @@ export async function GET(request: NextRequest) {
     );
 
     // 5. Format Text
-    let fullText = `Talkshow-Präsenz der Parteien im ${monthName} 📊\n\n`;
+    let fullText = `Talkshow-Auftritte nach Parteien im ${monthName} 📊\n\n`;
 
     if (sortedParties.length === 0) {
       fullText += "Keine Gästedaten für diesen Monat verfügbar.";
@@ -86,7 +86,7 @@ export async function GET(request: NextRequest) {
       sortedParties.forEach(([party, count]) => {
         fullText += `${party}: ${count}\n`;
       });
-      fullText += `\nGesamtanzahl Gäste: ${totalGuests}`;
+      fullText += `\nAuftritte von Parteimitgliedern insgesamt: ${totalAppearances}`;
     }
 
     const chunks = splitTextForThreads(fullText);
